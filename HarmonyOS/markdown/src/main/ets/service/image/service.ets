@@ -29,6 +29,7 @@ export interface IImageServiceResponse {
 export class ImageService extends Service {
   readonly type: EService = EService.Image;
   private store: Map<string, IImageServiceResponse> = new Map();
+  private linkIconBytes?: Uint8Array;
   private plugins: ImageServicePlugin[] = [];
   add(plugin: ImageServicePlugin): void {
     this.plugins.push(plugin);
@@ -78,8 +79,15 @@ export class ImageService extends Service {
       return this.hook?.load(fileName);
     }
     try {
-      const content = this.engine?.deref()?.ctx?.resourceManager?.
-      getRawFileContentSync(`markdown/${fileName}`);
+      // Link draws release their ImageSource, so only reuse the packaged bytes.
+      const isLinkIcon: boolean = fileName === 'icon_link.png';
+      let content: Uint8Array | undefined = isLinkIcon ? this.linkIconBytes : undefined;
+      if (!content) {
+        content = this.engine?.deref()?.ctx?.resourceManager?.getRawFileContentSync(`markdown/${fileName}`);
+        if (isLinkIcon) {
+          this.linkIconBytes = content;
+        }
+      }
       if (content) {
         return Image.createImageSource(content.buffer);
       }
